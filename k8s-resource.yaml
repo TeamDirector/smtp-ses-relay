@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: aws-ses
+stringData:
+  AWS_ACCESS_KEY_ID: ...
+  AWS_SECRET_ACCESS_KEY: ...
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: registry-secret
+stringData:
+  ....
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smtp-relay-service
+spec:
+  ports:
+  - name: smtp-relay-service
+    port: 25
+    targetPort: 25 
+  selector:
+      name: smtp-relay
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smtp-relay
+spec:
+  selector:
+    matchLabels:
+      name: smtp-relay
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        name: smtp-relay
+    spec:
+      imagePullSecrets:
+      - name: registry-secret
+      containers:
+        - image: YOUR_REGISTRY/smtp-ses-relay:latest
+          name: smtp-relay
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 25
+              name: relay-container
+          env:
+            - name: PORT
+              value: "25"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-ses
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-ses
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: AWS_REGION
+              value: eu-central-1
